@@ -1,0 +1,26 @@
+Package: RWhiteRabbit
+Type: Package
+Title: Pure R Implementation of the OHDSI WhiteRabbit Source Data Scan
+Version: 0.2.2
+Authors@R: person("edenceHealth", role = c("aut", "cre"), email = "info@edence.health")
+Description: Produces a WhiteRabbit-compatible scan report (Excel workbook with
+    'Field Overview', 'Table Overview', per-table value frequency sheets and a
+    '_' metadata sheet) that can be loaded in Rabbit-In-a-Hat, without needing
+    Java. Supports delimited text files and any database reachable through a
+    DBI connection, with dedicated connectors for Microsoft SQL Server, Azure
+    SQL, PostgreSQL, Redshift, MySQL/MariaDB, Oracle, SQLite and DuckDB, plus
+    WhiteRabbit-compatible SQL for PDW, MS Access, Teradata and BigQuery.
+License: Apache License (>= 2)
+Encoding: UTF-8
+Depends: R (>= 4.0)
+Imports:
+    DBI,
+    openxlsx
+Suggests:
+    odbc,
+    readr,
+    RSQLite,
+    RPostgres,
+    RMariaDB,
+    duckdb
+RoxygenNote: 7.3.0
