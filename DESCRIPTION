@@ -1,7 +1,7 @@
 Package: RWhiteRabbit
 Type: Package
 Title: Pure R Implementation of the OHDSI WhiteRabbit Source Data Scan
-Version: 0.2.2
+Version: 0.2.3
 Authors@R: person("edenceHealth", role = c("aut", "cre"), email = "info@edence.health")
 Description: Produces a WhiteRabbit-compatible scan report (Excel workbook with
     'Field Overview', 'Table Overview', per-table value frequency sheets and a

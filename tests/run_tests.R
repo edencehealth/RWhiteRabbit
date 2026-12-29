@@ -86,6 +86,19 @@ run_scan(dbi_source(econ, dialect = "sqlite", close_on_finish = TRUE), out,
 fo <- openxlsx::read.xlsx(out, "Field Overview", sep.names = " ")
 check(nrow(fo) == 2 && all(fo$`N rows` == 0) && all(fo$`N unique values` == 0), "zero-row table scans without error")
 
+## ---- when every table in a run fails to scan, run_scan() must not crash ----
+out <- file.path(td, "all_fail.xlsx")
+bad_dir <- file.path(td, "bad_encoding")
+dir.create(bad_dir)
+bcon <- file(file.path(bad_dir, "bad.txt"), open = "wb")
+writeBin(charToRaw("id;l\xe4n\n1;x\n2;y\n"), bcon)   # header bytes are invalid as UTF-8
+close(bcon)
+status <- suppressWarnings(tryCatch({
+  run_scan(csv_source(bad_dir, delimiter = ";", encoding = "UTF-8"), out, params = scan_parameters(), verbose = FALSE)
+  "ok"
+}, error = function(e) e))
+check(identical(status, "ok"), "a run where every table fails to scan does not raise an uncaught error")
+
 ## ---- DuckDB: no server needed, runs whenever the 'duckdb' package is installed ----
 if (requireNamespace("duckdb", quietly = TRUE)) {
   dpath <- file.path(td, "t.duckdb")

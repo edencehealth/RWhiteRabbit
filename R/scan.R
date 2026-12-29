@@ -47,7 +47,7 @@ run_scan <- function(source, output_file = NULL, params = scan_parameters(),
                     })
     if (!is.null(res) && length(res$fields) > 0) results[[tbl]] <- res
   }
-  results <- results[order(names(results))]           # Table.compareTo: by name
+  if (length(results) > 0) results <- results[order(names(results))]  # Table.compareTo: by name
 
   out <- structure(list(
     tables = results,
