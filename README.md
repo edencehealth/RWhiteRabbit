@@ -132,7 +132,7 @@ run_scan(src, "ScanReport.xlsx")
 
 `csv_source()` defaults to `encoding = "UTF-8"`. If the files are not actually
 UTF-8 (common with older Windows exports, e.g. Nordic registry extracts with
-`å`/`ä`/`ö`), pass the real encoding, e.g. `csv_source(..., encoding =
+accented letters), pass the real encoding, e.g. `csv_source(..., encoding =
 "windows-1252")` (not `"latin-1"` -- R's own name is `"latin1"`, no hyphen);
 see `iconvlist()` for the names available on your machine. A byte that is
 invalid even under the given encoding (corrupt data, a wrong guess, a file
