@@ -86,18 +86,41 @@ run_scan(dbi_source(econ, dialect = "sqlite", close_on_finish = TRUE), out,
 fo <- openxlsx::read.xlsx(out, "Field Overview", sep.names = " ")
 check(nrow(fo) == 2 && all(fo$`N rows` == 0) && all(fo$`N unique values` == 0), "zero-row table scans without error")
 
-## ---- when every table in a run fails to scan, run_scan() must not crash ----
+## ---- when every table in a run contributes zero fields, run_scan() must not crash ----
 out <- file.path(td, "all_fail.xlsx")
-bad_dir <- file.path(td, "bad_encoding")
-dir.create(bad_dir)
-bcon <- file(file.path(bad_dir, "bad.txt"), open = "wb")
-writeBin(charToRaw("id;l\xe4n\n1;x\n2;y\n"), bcon)   # header bytes are invalid as UTF-8
-close(bcon)
-status <- suppressWarnings(tryCatch({
-  run_scan(csv_source(bad_dir, delimiter = ";", encoding = "UTF-8"), out, params = scan_parameters(), verbose = FALSE)
+empty_dir <- file.path(td, "all_empty")
+dir.create(empty_dir)
+file.create(file.path(empty_dir, "empty1.txt"))
+file.create(file.path(empty_dir, "empty2.txt"))
+status <- tryCatch({
+  run_scan(csv_source(empty_dir), out, params = scan_parameters(), verbose = FALSE)
   "ok"
-}, error = function(e) e))
-check(identical(status, "ok"), "a run where every table fails to scan does not raise an uncaught error")
+}, error = function(e) e)
+check(identical(status, "ok"), "a run where every table contributes zero fields does not raise an uncaught error")
+
+## ---- a byte that is invalid under the declared encoding must not crash or
+## silently truncate the read (R connections opened with a declared encoding
+## stop reading at the first undecodable byte) ----
+for (reader in c("base", if (requireNamespace("readr", quietly = TRUE)) "readr")) {
+  bad_dir <- file.path(td, paste0("bad_encoding_", reader))
+  dir.create(bad_dir)
+  bcon <- file(file.path(bad_dir, "bad.txt"), open = "wb")
+  writeBin(charToRaw("id;val\n"), bcon)
+  for (i in 1:20) writeBin(charToRaw(sprintf("%d;ok_%d\n", i, i)), bcon)
+  writeBin(c(charToRaw("21;bad_"), as.raw(0x81), charToRaw("_row\n")), bcon)  # 0x81 is undefined in windows-1252
+  for (i in 22:40) writeBin(charToRaw(sprintf("%d;ok_%d\n", i, i)), bcon)
+  close(bcon)
+  out <- file.path(td, paste0("bad_byte_", reader, ".xlsx"))
+  run_scan(csv_source(bad_dir, delimiter = ";", encoding = "windows-1252", reader = reader), out,
+           params = scan_parameters(sample_size = -1), verbose = FALSE)
+  fo <- openxlsx::read.xlsx(out, "Field Overview", sep.names = " ")
+  check(all(fo$`N rows` == 40), paste(reader, "a single invalid byte does not truncate the rest of the file"))
+}
+
+## ---- csv_source() rejects an unknown encoding name immediately, not deep in a scan ----
+err <- tryCatch({ csv_source(td, encoding = "latin-1"); "no error" },
+                error = function(e) conditionMessage(e))
+check(grepl("Invalid 'encoding'", err), "an invalid encoding name is rejected by csv_source() itself")
 
 ## ---- DuckDB: no server needed, runs whenever the 'duckdb' package is installed ----
 if (requireNamespace("duckdb", quietly = TRUE)) {

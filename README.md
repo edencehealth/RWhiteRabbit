@@ -132,11 +132,14 @@ run_scan(src, "ScanReport.xlsx")
 
 `csv_source()` defaults to `encoding = "UTF-8"`. If the files are not actually
 UTF-8 (common with older Windows exports, e.g. Nordic registry extracts with
-`å`/`ä`/`ö`), R's `readLines()` reports `invalid input found on input
-connection` and the scan fails on that table with a parsing error. Pass the
-real encoding, e.g. `csv_source(..., encoding = "windows-1252")` (or
-`"latin1"`); see `iconvlist()` for the names available on your machine. The
-same gotcha applies to `sql_server_source()`/`dbi_source()` when the database
+`å`/`ä`/`ö`), pass the real encoding, e.g. `csv_source(..., encoding =
+"windows-1252")` (not `"latin-1"` -- R's own name is `"latin1"`, no hyphen);
+see `iconvlist()` for the names available on your machine. A byte that is
+invalid even under the given encoding (corrupt data, a wrong guess, a file
+with mixed encodings -- common in old registry extracts assembled over many
+export rounds) never crashes the scan or silently drops the rest of the file:
+it is reported as a `<XX>` hex escape in that one value and reading continues.
+The same gotcha applies to `sql_server_source()`/`dbi_source()` when the database
 itself is not UTF-8 -- pass `encoding = "windows-1252"` there too, which is
 forwarded to `odbc::dbConnect()`.
 

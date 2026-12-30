@@ -19,6 +19,10 @@ csv_source <- function(path, delimiter = ",", pattern = "\\.(csv|txt|tsv)$",
                        reader = c("auto", "readr", "base")) {
   sampling <- match.arg(sampling)
   reader <- match.arg(reader)
+  tryCatch(iconv("test", from = encoding, to = "UTF-8"),
+           error = function(e) stop("Invalid 'encoding': \"", encoding, "\" (",
+                                    conditionMessage(e), "). See iconvlist() for valid names, ",
+                                    "e.g. \"windows-1252\" or \"latin1\" (no hyphen).", call. = FALSE))
   if (reader == "auto") reader <- if (requireNamespace("readr", quietly = TRUE)) "readr" else "base"
   if (reader == "readr" && !requireNamespace("readr", quietly = TRUE))
     stop("Package 'readr' is not installed; use reader = 'base'.")
@@ -49,10 +53,13 @@ wr_list_tables.wr_csv_source <- function(source) sort(names(source$files))
 
 csv_read_header <- function(source, table) {
   path <- source$files[[table]]
-  con <- file(path, open = "r", encoding = source$encoding)
+  # No declared encoding here: a connection-level 'encoding' silently stops
+  # reading at the first byte it can't decode. Read raw and convert ourselves.
+  con <- file(path, open = "r")
   on.exit(close(con))
   line <- readLines(con, n = 1, warn = FALSE)
   if (length(line) == 0) return(character(0))
+  line <- wr_fix_encoding(line, source$encoding)
   line <- sub("^\ufeff", "", line)   # strip BOM
   hdr <- scan(text = line, what = "character", sep = source$delimiter,
               quote = source$quote, quiet = TRUE, strip.white = FALSE,
@@ -85,8 +92,16 @@ wr_scan_table_rows.wr_csv_source <- function(source, table, sample_size, chunk_s
   state$reservoir <- NULL
 
   deliver <- function(chunk) {
-    chunk <- as.data.frame(lapply(chunk, wr_as_character), stringsAsFactors = FALSE,
-                           check.names = FALSE)
+    chunk <- as.data.frame(lapply(chunk, function(col) {
+      v <- wr_as_character(col)
+      if (source$reader == "readr") {
+        # readr was asked to decode as Latin-1 (every byte value is a valid
+        # Latin-1 character, so it can never error or drop data); undo that
+        # to recover the original bytes, then interpret them for real below.
+        v <- iconv(v, from = "UTF-8", to = "ISO-8859-1")
+      }
+      wr_fix_encoding(v, source$encoding)
+    }), stringsAsFactors = FALSE, check.names = FALSE)
     if (ncol(chunk) != n_fields) stop("Column count mismatch while reading ", table)
     n <- nrow(chunk)
     if (n == 0) return(invisible(NULL))
@@ -149,7 +164,11 @@ csv_reservoir_add <- function(state, chunk, k) {
 }
 
 csv_stream_readr <- function(source, path, n_fields, chunk_size, deliver) {
-  loc <- readr::locale(encoding = source$encoding)
+  # Always decode as Latin-1: every byte value (0-255) is a valid Latin-1
+  # character, so this never errors or drops data, unlike asking readr to
+  # decode directly as the file's real (possibly wrong, possibly dirty)
+  # encoding. deliver() undoes this and applies source$encoding for real.
+  loc <- readr::locale(encoding = "ISO-8859-1")
   cb <- readr::SideEffectChunkCallback$new(function(x, pos) deliver(x))
   readr::read_delim_chunked(
     path, callback = cb, chunk_size = chunk_size,
@@ -162,7 +181,9 @@ csv_stream_readr <- function(source, path, n_fields, chunk_size, deliver) {
 }
 
 csv_stream_base <- function(source, path, n_fields, chunk_size, deliver) {
-  con <- file(path, open = "r", encoding = source$encoding)
+  # No declared encoding here either (see csv_read_header()) -- deliver()
+  # converts raw bytes using source$encoding itself.
+  con <- file(path, open = "r")
   on.exit(close(con))
   hdr_line <- readLines(con, n = 1, warn = FALSE)       # skip header
   if (length(hdr_line) == 0) return(invisible(NULL))
@@ -173,7 +194,7 @@ csv_stream_base <- function(source, path, n_fields, chunk_size, deliver) {
                         na.strings = character(0), comment.char = "", fill = TRUE,
                         strip.white = FALSE, blank.lines.skip = TRUE,
                         col.names = paste0("V", seq_len(n_fields)),
-                        stringsAsFactors = FALSE, encoding = source$encoding),
+                        stringsAsFactors = FALSE),
       error = function(e) {
         if (grepl("no lines available", conditionMessage(e))) NULL else stop(e)
       })

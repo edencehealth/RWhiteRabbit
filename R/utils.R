@@ -2,6 +2,17 @@
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
+# Decode raw bytes read under 'from' into guaranteed-valid UTF-8. Bytes that
+# don't actually decode under 'from' (corrupt data, a wrong encoding guess, a
+# file with mixed encodings) become a "<XX>" escape instead of making the
+# string unusable to downstream sort()/order() calls -- R connections opened
+# with a declared 'encoding' silently stop reading at the first such byte,
+# which this sidesteps by never declaring an encoding on the connection and
+# doing the real conversion here instead.
+wr_fix_encoding <- function(x, from) {
+  iconv(x, from = from, to = "UTF-8", sub = "byte")
+}
+
 wr_message <- function(verbose, ...) {
   if (isTRUE(verbose)) message(format(Sys.time(), "%H:%M:%S"), " ", ...)
 }
