@@ -64,6 +64,16 @@ The script recreates the package folder, verifies each file against an MD5
 checksum, reports missing dependencies and installs the package. Set
 `rwr_install <- FALSE` first to only extract it and use `load_all.R`. After
 changing the code, run `Rscript make_bootstrap.R` again and upload the new file.
+The bootstrap script's header states the package version it was built from
+(currently 0.2.4); check it against `packageVersion("RWhiteRabbit")` on the
+restricted machine before assuming it is up to date.
+
+`make_bootstrap.R` requires every packaged file to be plain ASCII with LF line
+endings -- it refuses to build if one isn't, since a non-ASCII byte in a raw
+string literal can be misread under the target machine's own locale when the
+bootstrap is sourced there (the exact class of encoding bug 0.2.4 fixes in
+`csv_source()`). Keep comments and docs ASCII-only, or the next bootstrap
+build will fail with "File is not plain ASCII with LF line endings".
 
 ## Quick start
 
